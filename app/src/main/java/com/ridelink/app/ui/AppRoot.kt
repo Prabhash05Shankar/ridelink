@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ridelink.app.core.RideHub
 import com.ridelink.app.core.Role
 import com.ridelink.app.service.RideService
+import com.ridelink.app.ui.shell.RideShell
 import com.ridelink.app.ui.theme.WarnRed
 
 @Composable
@@ -28,16 +29,17 @@ fun AppRoot(prefs: Prefs) {
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     val askEnd = { confirmEnd = true }
 
+    // Registered before the screens so their own BackHandlers (e.g. shell: back -> dashboard) take precedence.
+    BackHandler(enabled = role != null) { confirmEnd = true }
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (val r = role) {
             null -> RoleSelectScreen(prefs)
-            // Phones on the mount get the Android-Auto-style map screen; the pocket phone keeps the remote.
-            Role.SOLO, Role.DISPLAY -> DriveScreen(r, prefs = prefs, onEndRide = askEnd)
+            // Phones on the mount get the Android-Auto-style dashboard shell; the pocket phone keeps the remote.
+            Role.SOLO, Role.DISPLAY -> RideShell(r, prefs = prefs, onEndRide = askEnd)
             Role.CONTROLLER -> RideScreen(r, showSpeed = false, prefs = prefs, onEndRide = askEnd)
         }
     }
-
-    if (role != null) BackHandler { confirmEnd = true }
 
     if (confirmEnd && role != null) {
         AlertDialog(

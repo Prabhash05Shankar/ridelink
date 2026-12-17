@@ -46,6 +46,14 @@
             <data android:scheme="geo" />
         </intent>
         <package android:name="com.google.android.apps.maps" />
+        <!-- Music apps shown as dashboard shortcuts -->
+        <package android:name="com.google.android.apps.youtube.music" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.jio.media.jiobeats" />
+        <package android:name="com.gaana" />
+        <package android:name="com.bsbportal.music" />
+        <package android:name="com.amazon.mp3" />
+        <package android:name="com.apple.android.music" />
     </queries>
 
     <application

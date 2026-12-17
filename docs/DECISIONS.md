@@ -2,6 +2,20 @@
 
 Newest entries go at the top. Each entry has a date, the decision and the reason.
 
+## 2026-12-18: Android Auto-style dashboard as the first screen
+- **Why:** The user wants the app to open on a dashboard with multiple options, like Android Auto's home
+  screen, instead of going straight to the map.
+- **Design:**
+  - Single-phone and Mounted modes start on a **launcher grid** with big tiles: Navigation, Music, Phone,
+    Messages, Google Maps, installed music apps, Fuel nearby, Settings and End ride. Tiles show live
+    subtitles such as ETA, the current song and the latest message.
+  - A **persistent rail** (left in landscape, bottom in portrait) switches between Home, Navigation, Music,
+    Phone and Messages.
+  - Starting a trip auto-switches to Navigation (only on the start transition), as Android Auto does.
+    Incoming calls still take over the screen.
+  - The navigation view keeps the 2/3 map and 1/3 now playing + notifications split.
+- **Out of scope:** the pocket/pillion remote keeps its control screen (RideScreen) for now.
+
 ## 2026-12-18: Embedded navigation on a free OSM stack (supersedes "Maps intent" for the main flow)
 - **Why:** The user wants an Android Auto-style screen: the map with turn-by-turn on 2/3 of the screen,
   and the current song plus live notifications on 1/3. The Google Maps app can't be embedded in

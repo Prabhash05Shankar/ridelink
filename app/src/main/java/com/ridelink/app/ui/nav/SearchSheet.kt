@@ -317,7 +317,7 @@ private fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit, onL
 }
 
 @Composable
-private fun SavedPlaceDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+internal fun SavedPlaceDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,

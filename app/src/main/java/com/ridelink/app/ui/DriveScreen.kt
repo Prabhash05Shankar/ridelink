@@ -109,20 +109,29 @@ fun DriveScreen(role: Role, prefs: Prefs, onEndRide: () -> Unit) {
         CallTakeover(call.caller)
         return
     }
+    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        DriveContent(role, prefs, onEndRide)
+    }
+}
+
+/**
+ * The 2/3 map + 1/3 media/notifications split, without call takeover or window insets, so the
+ * dashboard shell can host it next to its rail. [inShell] drops the panel's menu and call bar
+ * (the shell provides favourites, end ride and the active-call bar itself).
+ */
+@Composable
+internal fun DriveContent(role: Role, prefs: Prefs, onEndRide: () -> Unit, modifier: Modifier = Modifier, inShell: Boolean = false) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var searching by rememberSaveable { mutableStateOf(false) }
-
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        if (landscape) {
-            Row(Modifier.fillMaxSize()) {
-                SidePanel(role, prefs, onEndRide, landscape = true, modifier = Modifier.weight(1f).fillMaxHeight())
-                MapArea(onSearch = { searching = true }, modifier = Modifier.weight(2f).fillMaxHeight())
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                MapArea(onSearch = { searching = true }, modifier = Modifier.weight(2f).fillMaxWidth())
-                SidePanel(role, prefs, onEndRide, landscape = false, modifier = Modifier.weight(1f).fillMaxWidth())
-            }
+    if (landscape) {
+        Row(modifier.fillMaxSize()) {
+            SidePanel(role, prefs, onEndRide, landscape = true, inShell, Modifier.weight(1f).fillMaxHeight())
+            MapArea(onSearch = { searching = true }, modifier = Modifier.weight(2f).fillMaxHeight())
+        }
+    } else {
+        Column(modifier.fillMaxSize()) {
+            MapArea(onSearch = { searching = true }, modifier = Modifier.weight(2f).fillMaxWidth())
+            SidePanel(role, prefs, onEndRide, landscape = false, inShell, Modifier.weight(1f).fillMaxWidth())
         }
     }
     if (searching) SearchSheet(prefs, onDismiss = { searching = false })
@@ -214,22 +223,22 @@ private fun SlimSearchBar(onSearch: () -> Unit) {
 // ---------------------------------------------------------------- panel (1/3)
 
 @Composable
-private fun SidePanel(role: Role, prefs: Prefs, onEndRide: () -> Unit, landscape: Boolean, modifier: Modifier) {
+private fun SidePanel(role: Role, prefs: Prefs, onEndRide: () -> Unit, landscape: Boolean, inShell: Boolean, modifier: Modifier) {
     val call by RideHub.call.collectAsStateWithLifecycle()
     Column(
         modifier.background(MaterialTheme.colorScheme.background).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        StatusRow(role, prefs, onEndRide, bigSpeed = landscape)
+        StatusRow(role, prefs, onEndRide, bigSpeed = landscape, showMenu = !inShell)
         if (role == Role.DISPLAY && landscape) LinkChip(Modifier.fillMaxWidth())
-        if (call.status == CallStatus.ACTIVE) ActiveCallBar(call.caller)
+        if (!inShell && call.status == CallStatus.ACTIVE) ActiveCallBar(call.caller)
         NowPlaying(stacked = landscape)
         NotificationFeed()
     }
 }
 
 @Composable
-private fun StatusRow(role: Role, prefs: Prefs, onEndRide: () -> Unit, bigSpeed: Boolean) {
+private fun StatusRow(role: Role, prefs: Prefs, onEndRide: () -> Unit, bigSpeed: Boolean, showMenu: Boolean = true) {
     val t by RideHub.localTelemetry.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var favourites by remember { mutableStateOf(false) }
@@ -243,7 +252,7 @@ private fun StatusRow(role: Role, prefs: Prefs, onEndRide: () -> Unit, bigSpeed:
         Spacer(Modifier.weight(1f))
         if (role == Role.DISPLAY && !bigSpeed) LinkDot()
         BatteryBadge(t)
-        Box {
+        if (showMenu) Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.size(64.dp)) {
                 Icon(Icons.Filled.MoreVert, "Menu", Modifier.size(34.dp))
             }
@@ -324,7 +333,7 @@ private fun QuickDialDialog(prefs: Prefs, canDial: Boolean, onDismiss: () -> Uni
 }
 
 @Composable
-private fun NowPlaying(stacked: Boolean) {
+internal fun NowPlaying(stacked: Boolean, modifier: Modifier = Modifier) {
     val media by RideHub.media.collectAsStateWithLifecycle()
     val art by NowPlayingArt.bitmap.collectAsStateWithLifecycle()
     val playing = media?.playing == true
@@ -380,7 +389,7 @@ private fun NowPlaying(stacked: Boolean) {
     }
 
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

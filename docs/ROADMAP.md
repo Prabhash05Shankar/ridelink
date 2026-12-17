@@ -16,6 +16,12 @@
 - [ ] Lane guidance, speed-limit display, night/day style switch
 - [ ] Self-hosted or paid routing and search before a large public release
 
+## Phase 1.6: Dashboard (done 2026-12-18)
+- [x] Android Auto-style home launcher as the first screen, with a persistent rail
+- [x] Music, Phone, Messages and Settings screens; detection of installed music apps
+- [ ] Same dashboard for the CONTROLLER (pocket/pillion) phone
+- [ ] Weather and ride-stats tiles
+
 ## Phase 2: Hands-free control
 - [ ] Handlebar BLE remote (cheap media remotes send key events; also an ESP32 remote) mapped to RideHub.dispatch
 - [ ] Voice commands (SpeechRecognizer): "navigate home", "next song", "call <fav>"
