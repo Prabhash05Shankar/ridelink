@@ -12,12 +12,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ridelink.app.core.RideHub
 import com.ridelink.app.ui.AppRoot
 import com.ridelink.app.ui.Prefs
+import com.ridelink.app.ui.enterImmersive
 import com.ridelink.app.ui.theme.RideLinkTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        window.enterImmersive()
         setContent {
             val prefs = remember { Prefs(applicationContext) }
             val role by RideHub.role.collectAsStateWithLifecycle()
@@ -32,5 +34,16 @@ class MainActivity : ComponentActivity() {
             }
             RideLinkTheme { AppRoot(prefs) }
         }
+    }
+
+    // Coming back from Google Maps, a music app, the shade or a dialog can restore the bars.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.enterImmersive()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.enterImmersive()
     }
 }

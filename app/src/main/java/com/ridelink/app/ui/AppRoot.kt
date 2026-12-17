@@ -44,7 +44,7 @@ fun AppRoot(prefs: Prefs) {
     if (confirmEnd && role != null) {
         AlertDialog(
             onDismissRequest = { confirmEnd = false },
-            title = { Text("End ride?") },
+            title = { ImmersiveDialog(); Text("End ride?") },
             text = { Text("This stops the phone link, music and call controls.") },
             confirmButton = {
                 TextButton(onClick = { confirmEnd = false; RideService.stop(context) }) {

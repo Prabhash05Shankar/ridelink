@@ -1,5 +1,6 @@
 package com.ridelink.app.ui.shell
 
+import com.ridelink.app.ui.ImmersiveDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -98,7 +99,7 @@ fun SettingsScreen(prefs: Prefs) {
     if (confirmMode) {
         AlertDialog(
             onDismissRequest = { confirmMode = false },
-            title = { Text("Change mode?") },
+            title = { ImmersiveDialog(); Text("Change mode?") },
             text = { Text("This ends the ride. You can then pick a different mode.") },
             confirmButton = {
                 TextButton(onClick = { confirmMode = false; RideService.stop(context) }) {

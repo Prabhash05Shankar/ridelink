@@ -509,7 +509,7 @@ internal fun FavouritesDialog(initial: List<Favourite>, onDismiss: () -> Unit, o
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Favourites") },
+        title = { ImmersiveDialog(); Text("Favourites") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEachIndexed { i, f ->

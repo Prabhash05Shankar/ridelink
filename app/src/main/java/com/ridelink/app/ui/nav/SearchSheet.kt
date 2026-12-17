@@ -1,5 +1,6 @@
 package com.ridelink.app.ui.nav
 
+import com.ridelink.app.ui.ImmersiveDialog
 import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.material.icons.filled.Map
@@ -164,6 +165,7 @@ fun SearchSheet(prefs: Prefs, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        ImmersiveDialog()
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         Column(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -321,7 +323,7 @@ internal fun SavedPlaceDialog(title: String, initial: String, onDismiss: () -> U
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { ImmersiveDialog(); Text(title) },
         text = {
             OutlinedTextField(
                 value = text, onValueChange = { text = it },

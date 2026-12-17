@@ -2,6 +2,12 @@
 
 Newest entries go at the top. Each entry has a date, the decision and the reason.
 
+
+## 2026-12-18: Immersive full-screen mode
+**Decision:** hide the status bar and the navigation bar with immersive sticky mode (BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE). Re-apply it on resume, on focus and inside dialogs. Draw into the camera cutout area (SHORT_EDGES).
+**Why:** RideLink already shows its own clock and battery, and a bike mount needs every pixel. The system bars only invite accidental taps.
+**Not chosen:** app pinning or kiosk mode (lock task). It needs the user to confirm or device-owner setup, and it would block hand-offs to Google Maps and music apps. Android always lets an edge swipe show the bars briefly; they hide again by themselves.
+
 ## 2026-12-18: Android Auto-style dashboard as the first screen
 - **Why:** The user wants the app to open on a dashboard with multiple options, like Android Auto's home
   screen, instead of going straight to the map.
