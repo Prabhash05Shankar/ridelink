@@ -22,3 +22,10 @@ and sunlight. Use one phone, or two phones with one mounted and one in your pock
 - [Decisions](docs/DECISIONS.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Field notes & limitations](docs/FIELD_NOTES.md)
+
+## Branching workflow
+1. Do each feature or bug fix on its own branch: `dev/prabhash/<feature-or-bug>`, created from `dev/prabhash/main`.
+2. When it's done, merge it into `dev/prabhash/main`.
+3. Then merge `dev/prabhash/main` into `main`.
+
+`main` only ever receives code that has already been through `dev/prabhash/main`.
