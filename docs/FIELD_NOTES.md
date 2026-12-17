@@ -9,7 +9,7 @@ Platform behaviour that matters on real phones and bikes. Add test results below
   notification access when the ride starts. If either is granted mid-ride, end the ride and start it again.
 - **Caller number** is usually null on modern Android because the platform hides it.
 - **Reject or end call** doesn't work on Android 8.0–8.1 (API 26–27), which lacks `TelecomManager.endCall`.
-- **Stopping navigation** can't end Google Maps guidance because there's no public API. It only brings
+- **"Open in Google Maps" fallback:** stopping can't end Google Maps guidance because there's no public API. It only brings
   RideLink to the front.
 - **Opening Maps from the background** works because RideService is a foreground service. MIUI and ColorOS
   may still block it unless "Display pop-up windows while running in background" is allowed.
@@ -20,9 +20,16 @@ Platform behaviour that matters on real phones and bikes. Add test results below
   This is a heuristic.
 - **Pairing auto-accepts** the first peer. There's no confirmation with auth digits yet.
 
+- **In-app navigation needs internet** for map tiles, search and routing, on the phone that
+  navigates. A spare mounted phone without a SIM needs the pocket phone's hotspot.
+- **Public OSM servers** (Photon, Valhalla FOSSGIS, OpenFreeMap) are fair-use with no SLA.
+- **Map layering:** the OpenFreeMap style has symbol layers before its road layers. The route must be
+  inserted after the last line layer, or the roads cover it.
+
 ## Device and bike test log
 | Date | Phones | Headset | Bike / BT app | Result |
 |---|---|---|---|---|
 | 2026-12-18 | vivo I2405, Android 16 (single phone) | none | none | Installs and launches; SOLO permissions flow and foreground service (location + connectedDevice) OK; notification listener binds. Fixed: unstyled text was black on black (no root Surface); landscape media controls were clipped; Prev/Next were lavender. Play with no active media session did nothing (no recent music app). |
 | 2026-12-18 | vivo I2405, Android 16 (single phone, 2nd run) | (JBL app installed) | Honda RoadSync installed (com.honda.ms.dm.sab) | MUSIC OK: controlled YT Music (pause x2), now-playing title/artist + play state shown. NAV OK: Fuel chip opened Google Maps turn-by-turn in two-wheeler mode, not blocked by vivo background-launch rules. Call-state listener registered (TelephonyCallback event 6); notification listener bound. NOT YET TESTED: real incoming call answer/reject, WhatsApp message display, RoadSync + headset + RideLink together on a ride. |
+| 2026-12-18 | vivo I2405, Android 16 (SOLO, embedded nav) | n/a | n/a | DriveScreen works in portrait (map top 2/3) and landscape (panel left 1/3). Live map in Jaipur. Fuel chip → nearest pump via Photon → Valhalla motorcycle route (3.2 km, 10 min), turn card and trip bar OK. Album art, title, artist and play state shown. Fixed: route hidden under roads (layer order). Added auto re-centre after 10 s. Not tested yet: moving ride, rerouting, voice prompts. |
 | | | | | |

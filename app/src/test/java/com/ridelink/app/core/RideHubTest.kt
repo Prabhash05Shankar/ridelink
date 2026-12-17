@@ -15,7 +15,7 @@ class RideHubTest {
         RideHub.reset()
         RideHub.transport = Transport { sent += it }
         RideHub.navPort = object : NavPort {
-            override fun navigate(query: String, twoWheeler: Boolean) { navCalls += query }
+            override fun navigate(cmd: Message.Navigate) { navCalls += cmd.query }
             override fun stop() { navCalls += "<stop>" }
         }
         RideHub.mediaPort = MediaPort { mediaCalls += it }
@@ -69,6 +69,15 @@ class RideHubTest {
         RideHub.onPeerMessage(Message.MediaState("Song", "Artist", true, "spotify"))
         assertEquals(listOf("Goa"), navCalls)
         assertEquals("Song", RideHub.media.value?.title)
+    }
+
+    @Test fun navStateIsMirroredToPeerAndStoredOnController() {
+        RideHub.setRole(Role.SOLO); connect()
+        RideHub.onLocalNavState(NavState.Error("no route"))
+        assertEquals("error", (sent.last() as Message.NavStatus).state)
+        RideHub.reset(); RideHub.setRole(Role.CONTROLLER)
+        RideHub.onPeerMessage(Message.NavStatus("active", "Home", "Turn left", "LEFT", 120.0, 3000.0, 400.0))
+        assertEquals("Turn left", RideHub.peerNav.value?.instruction)
     }
 
     @Test fun notificationsAreCappedNewestFirst() {

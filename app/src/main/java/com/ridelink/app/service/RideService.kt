@@ -21,7 +21,8 @@ import com.ridelink.app.core.RideHub
 import com.ridelink.app.core.Role
 import com.ridelink.app.link.NearbyLink
 import com.ridelink.app.media.MediaBridge
-import com.ridelink.app.nav.MapsNavigator
+import com.ridelink.app.nav.InAppNavigator
+import com.ridelink.app.nav.osm.PhotonSearch
 import com.ridelink.app.telemetry.TelemetryTracker
 
 /**
@@ -34,6 +35,7 @@ class RideService : LifecycleService() {
     private var media: MediaBridge? = null
     private var calls: CallBridge? = null
     private var telemetry: TelemetryTracker? = null
+    private var navigator: InAppNavigator? = null
     private var currentRole: Role? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -55,7 +57,11 @@ class RideService : LifecycleService() {
         currentRole = role
         RideHub.setRole(role)
 
-        RideHub.navPort = MapsNavigator(this)
+        // Search works on every phone (the remote searches with its own data, then sends lat,lng).
+        RideHub.placeSearch = PhotonSearch()
+        // The phone with the map (SOLO / DISPLAY) runs routing + guidance. A CONTROLLER's Navigate
+        // commands are routed to the peer by RideHub; if the peer is gone it still navigates locally.
+        navigator = InAppNavigator(this, lifecycleScope).also { it.start(); RideHub.navPort = it }
 
         // Audio + calls live on the phone that has the SIM/headset: SOLO or CONTROLLER.
         if (role != Role.DISPLAY) {
@@ -75,7 +81,8 @@ class RideService : LifecycleService() {
         media?.stop(); media = null
         calls?.stop(); calls = null
         telemetry?.stop(); telemetry = null
-        RideHub.transport = null; RideHub.navPort = null; RideHub.mediaPort = null; RideHub.callPort = null
+        navigator?.close(); navigator = null
+        RideHub.transport = null; RideHub.navPort = null; RideHub.placeSearch = null; RideHub.mediaPort = null; RideHub.callPort = null
         RideHub.setLinkState(LinkState.Idle)
         currentRole = null
     }

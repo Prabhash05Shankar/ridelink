@@ -44,8 +44,10 @@ dependencies {
     implementation(libs.play.services.nearby)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.maplibre)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
-    testImplementation(libs.json) // real org.json for JVM unit tests of the protocol
+    testImplementation(libs.json)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0") // real org.json for JVM unit tests of the protocol
 }

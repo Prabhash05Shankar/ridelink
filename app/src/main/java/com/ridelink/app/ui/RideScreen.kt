@@ -1,9 +1,7 @@
 package com.ridelink.app.ui
 
 import android.content.res.Configuration
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,11 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,11 +31,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
@@ -48,13 +41,12 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,10 +77,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,11 +88,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ridelink.app.core.CallAction
 import com.ridelink.app.core.CallStatus
+import com.ridelink.app.core.GeoPoint
 import com.ridelink.app.core.LinkState
+import com.ridelink.app.core.ManeuverKind
 import com.ridelink.app.core.MediaAction
 import com.ridelink.app.core.Message
 import com.ridelink.app.core.RideHub
 import com.ridelink.app.core.Role
+import com.ridelink.app.ui.nav.SearchSheet
+import com.ridelink.app.ui.nav.TripBar
+import com.ridelink.app.ui.nav.TurnCard
+import com.ridelink.app.ui.nav.maneuverKindOf
 import com.ridelink.app.ui.theme.AnswerGreen
 import com.ridelink.app.ui.theme.OkGreen
 import com.ridelink.app.ui.theme.RejectRed
@@ -133,6 +129,7 @@ fun RideScreen(role: Role, showSpeed: Boolean, prefs: Prefs, onEndRide: () -> Un
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (isController) PeerGuidance()
                     if (showSpeed) LocalSpeed(fontSizeSp = 96) // smaller so media controls fit without scrolling
                     MediaPanel()
                 }
@@ -146,6 +143,7 @@ fun RideScreen(role: Role, showSpeed: Boolean, prefs: Prefs, onEndRide: () -> Un
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (isController) PeerGuidance()
                 if (showSpeed) LocalSpeed()
                 MediaPanel()
                 ControlSections(prefs, onEndRide)
@@ -176,7 +174,10 @@ private fun StatusStrip(isController: Boolean) {
             BatteryBadge(local, label = if (isController) "This" else null)
         }
         if (isController && peer != null) PeerTelemetryCard(peer!!)
-        destination?.let { DestinationLine(it) }
+        // While the peer is guiding, the turn card shows the destination; hide raw "lat,lng" queries.
+        val peerNav by RideHub.peerNav.collectAsStateWithLifecycle()
+        val guiding = peerNav?.state.let { it == "active" || it == "routing" }
+        destination?.takeIf { !guiding && GeoPoint.parse(it) == null }?.let { DestinationLine(it) }
     }
 }
 
@@ -322,65 +323,20 @@ internal fun MediaPanel(compact: Boolean = false) {
 
 // ---------------------------------------------------------------- navigation
 
-private data class QuickDest(val label: String, val icon: ImageVector, val query: String?, val editable: Editable? = null)
-private enum class Editable { HOME, WORK }
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+/** Search is done on this phone (pillion types); the pick is sent as lat,lng to the navigating phone. */
 @Composable
 private fun NavigatePanel(prefs: Prefs) {
-    val keyboard = LocalSoftwareKeyboardController.current
-    var query by rememberSaveable { mutableStateOf("") }
-    var home by remember { mutableStateOf(prefs.home) }
-    var work by remember { mutableStateOf(prefs.work) }
-    var editing by remember { mutableStateOf<Editable?>(null) }
+    var searching by rememberSaveable { mutableStateOf(false) }
     val destination by RideHub.destination.collectAsStateWithLifecycle()
-
-    fun go(q: String) {
-        if (q.isBlank()) return
-        keyboard?.hide()
-        RideHub.dispatch(Message.Navigate(q.trim(), twoWheeler = true))
-    }
-
-    val quick = listOf(
-        QuickDest("Home", Icons.Filled.Home, home.ifBlank { null }, Editable.HOME),
-        QuickDest("Work", Icons.Filled.Work, work.ifBlank { null }, Editable.WORK),
-        QuickDest("Fuel", Icons.Filled.LocalGasStation, "petrol pump near me"),
-        QuickDest("Food", Icons.Filled.Restaurant, "restaurants near me"),
-        QuickDest("Hospital", Icons.Filled.LocalHospital, "hospital near me"),
-    )
-
     SectionCard {
         SectionTitle(Icons.Filled.Navigation, "Navigate")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("Where to?") },
-                textStyle = MaterialTheme.typography.titleMedium,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { go(query) }),
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = { go(query) },
-                enabled = query.isNotBlank(),
-                modifier = Modifier.heightIn(min = 72.dp).widthIn(min = 88.dp),
-            ) { Text("Go", style = MaterialTheme.typography.titleLarge) }
-        }
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Button(
+            onClick = { searching = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
         ) {
-            quick.forEach { d ->
-                QuickChip(
-                    d.label, d.icon,
-                    onClick = { if (d.query != null) go(d.query) else d.editable?.let { editing = it } },
-                    onLongClick = d.editable?.let { e -> { editing = e } },
-                )
-            }
+            Icon(Icons.Filled.Search, null, Modifier.size(32.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Where to?", style = MaterialTheme.typography.titleLarge)
         }
         if (destination != null) {
             Button(
@@ -393,57 +349,45 @@ private fun NavigatePanel(prefs: Prefs) {
                 Text("Stop navigation", style = MaterialTheme.typography.titleLarge)
             }
         }
-        Text(
-            "Long-press Home or Work to change it",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
-        )
     }
+    if (searching) SearchSheet(prefs, onDismiss = { searching = false })
+}
 
-    editing?.let { e ->
-        AddressDialog(
-            title = if (e == Editable.HOME) "Home address" else "Work address",
-            initial = if (e == Editable.HOME) home else work,
-            onDismiss = { editing = null },
-            onSave = { v ->
-                if (e == Editable.HOME) { prefs.home = v; home = v.trim() } else { prefs.work = v; work = v.trim() }
-                editing = null
-            },
-        )
+/** Turn-by-turn mirrored from the navigating phone (CONTROLLER only). */
+@Composable
+private fun PeerGuidance() {
+    val status by RideHub.peerNav.collectAsStateWithLifecycle()
+    val s = status ?: return
+    when (s.state) {
+        "active" -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TurnCard(
+                kind = maneuverKindOf(s.maneuver) ?: ManeuverKind.STRAIGHT,
+                distanceM = s.distanceToNextM,
+                primary = s.instruction ?: "Continue",
+                secondary = s.destination?.let { "To $it" },
+                modifier = Modifier.fillMaxWidth(),
+                iconSize = 64.dp,
+            )
+            TripBar(s.remainingS, s.remainingM)
+        }
+        "routing" -> PeerStatusLine("Finding route to ${s.destination ?: "destination"}…", MaterialTheme.colorScheme.primary)
+        "error" -> PeerStatusLine(s.instruction ?: "Navigation error", WarnRed)
+        else -> Unit
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+private fun PeerStatusLine(text: String, color: Color) {
     Row(
-        Modifier.heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 18.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.18f))
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = color, modifier = Modifier.weight(1f), maxLines = 2)
+        IconButton(onClick = { RideHub.dispatch(Message.StopNavigation) }, modifier = Modifier.size(64.dp)) {
+            Icon(Icons.Filled.Close, "Cancel navigation", Modifier.size(30.dp))
+        }
     }
-}
-
-@Composable
-private fun AddressDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it },
-                placeholder = { Text("Address or place name") },
-                textStyle = MaterialTheme.typography.titleMedium,
-            )
-        },
-        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 // ---------------------------------------------------------------- calls
@@ -556,7 +500,7 @@ private fun FavouritesPanel(prefs: Prefs) {
 }
 
 @Composable
-private fun FavouritesDialog(initial: List<Favourite>, onDismiss: () -> Unit, onSave: (List<Favourite>) -> Unit) {
+internal fun FavouritesDialog(initial: List<Favourite>, onDismiss: () -> Unit, onSave: (List<Favourite>) -> Unit) {
     val rows = remember {
         mutableStateListOf<Favourite>().apply {
             addAll(initial)

@@ -31,9 +31,9 @@ fun AppRoot(prefs: Prefs) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (val r = role) {
             null -> RoleSelectScreen(prefs)
-            Role.SOLO -> RideScreen(r, showSpeed = true, prefs = prefs, onEndRide = askEnd)
+            // Phones on the mount get the Android-Auto-style map screen; the pocket phone keeps the remote.
+            Role.SOLO, Role.DISPLAY -> DriveScreen(r, prefs = prefs, onEndRide = askEnd)
             Role.CONTROLLER -> RideScreen(r, showSpeed = false, prefs = prefs, onEndRide = askEnd)
-            Role.DISPLAY -> DisplayScreen(onEndRide = askEnd)
         }
     }
 

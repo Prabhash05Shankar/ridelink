@@ -8,7 +8,7 @@ a riding dashboard: navigation, music, calls and messages, with controls that wo
 | Role | Device | Owns |
 |---|---|---|
 | `SOLO` | One phone on the handlebar mount | Everything |
-| `DISPLAY` | Mounted phone (an old spare phone without a SIM is fine) | Navigation (Google Maps), GPS speed |
+| `DISPLAY` | Mounted phone (an old spare phone without a SIM is fine; needs internet, e.g. the pocket phone's hotspot) | In-app map + turn-by-turn, GPS speed |
 | `CONTROLLER` | Pocket phone, or the one handed to the pillion | Audio: music, calls, Bluetooth headset, the bike's own BT app |
 
 **Why audio lives on the controller:** Android normally sends call and music audio to only one
@@ -20,7 +20,7 @@ are all already on the main phone. The mounted phone only needs to draw the map.
 ```
 UI (Compose)  ──dispatch(cmd)──►  RideHub  ◄──onPeerMessage──  NearbyLink  ◄──Wi-Fi/BT──► other phone
                  ◄──StateFlows──     │  ports
-                                     ├── NavPort    → MapsNavigator   (google.navigation:…&mode=l)
+                                     ├── NavPort    → InAppNavigator  (Photon search → Valhalla motorcycle route → Guidance + VoiceGuide)
                                      ├── MediaPort  → MediaBridge     (MediaSession via NotificationListener)
                                      ├── CallPort   → CallBridge      (TelecomManager / TelephonyCallback)
                                      └── Transport  → NearbyLink      (Nearby Connections P2P_POINT_TO_POINT)
@@ -34,12 +34,20 @@ RideService (foreground) creates the bridges for the chosen role and registers t
 | `core/RideHub.kt` | Single source of truth (StateFlows) + **routing**: `handlesLocally(role, cmd)` decides whether to execute here or send to the peer. If the peer is gone, it executes locally as a best effort. |
 | `service/RideService.kt` | Foreground service. Wires the ports for each role. |
 | `link/NearbyLink.kt` | DISPLAY advertises and CONTROLLER discovers. Auto-reconnects, sends a 5 s heartbeat. |
-| `nav/MapsNavigator.kt` | Opens Google Maps two-wheeler navigation through an intent. Free, no API key. |
+| `core/Navigation.kt` | Pure navigation model: GeoPoint, Fix, Route, Maneuver, NavProgress, NavState, PlaceSearch. |
+| `nav/InAppNavigator.kt` | NavPort. Resolves the destination (coordinates, category or text), routes from the current fix, tracks progress on every fix, reroutes after 3 off-route fixes (at most once per 10 s), and detects arrival. |
+| `nav/Guidance.kt` | Pure guidance math: snaps the fix to the route, distance to the next turn, remaining distance and time, off-route check. Also holds `VoicePolicy`. |
+| `nav/VoiceGuide.kt` | TTS with navigation-guidance audio attributes and ducking focus, so prompts go to the headset over the music. |
+| `nav/osm/*` | `PhotonSearch` (text search, plus category search via `include=osm.amenity.fuel`), `ValhallaRouter` (motorcycle costing), `Polyline` (precision 6), `Http` (identifying User-Agent). |
+| `nav/MapsNavigator.kt` | Fallback "Open in Google Maps" (two-wheeler intent). |
+| `ui/DriveScreen.kt` | Android Auto-style screen for SOLO and DISPLAY. The map takes 2/3 (landscape: right; portrait: top). The panel takes 1/3 with speed, battery, now playing (album art) and live notifications. The map follows the rider and snaps back 10 s after a pan. |
+| `ui/map/RideMap.kt` | MapLibre MapView in Compose with the OpenFreeMap dark style. Draws the route (inserted above the roads, below the labels), the rider dot with heading, and the destination. Follow camera. |
+| `ui/nav/*` | Turn card, trip bar (ETA, minutes and km left, End), routing/error/arrived cards, search sheet (chips and results). |
 | `media/MediaBridge.kt` | Controls whatever music app is active. Falls back to media key events. |
 | `call/CallBridge.kt` | Call state, answer, reject, end, dial. |
 | `notify/RideNotificationListener.kt` | Forwards messenger notifications. Its notification access is also what unlocks MediaSession control. |
 | `telemetry/TelemetryTracker.kt` | Battery for every role. GPS speed for SOLO and DISPLAY. |
-| `ui/*` | Role select, permissions flow, RideScreen (SOLO/CONTROLLER), DisplayScreen. |
+| `ui/*` | Role select, permissions flow, DriveScreen (SOLO/DISPLAY), RideScreen (CONTROLLER remote: search sheet, mirrored turn card from `NavStatus`). |
 
 ## Routing table
 
@@ -50,7 +58,8 @@ RideService (foreground) creates the bridges for the chosen role and registers t
 
 ## Protocol
 
-JSON objects in Nearby `BYTES` payloads. `"t"` holds the type. `PROTOCOL_VERSION` is sent in `Hello`.
+JSON objects in Nearby `BYTES` payloads. `"t"` holds the type. `PROTOCOL_VERSION` (now 2) is sent in `Hello`.
+v2 added `label`/`category` to `nav` and the `nav_status` message (a guidance summary from the navigating phone).
 On `Hello`, each side pushes a snapshot of only the state it owns.
 
 ## Build

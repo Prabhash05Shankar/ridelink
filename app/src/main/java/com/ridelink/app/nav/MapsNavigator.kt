@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import com.ridelink.app.core.Message
 import com.ridelink.app.core.NavPort
 
 /**
@@ -18,7 +19,10 @@ import com.ridelink.app.core.NavPort
 class MapsNavigator(context: Context) : NavPort {
     private val ctx = context.applicationContext
 
-    override fun navigate(query: String, twoWheeler: Boolean) {
+    override fun navigate(cmd: Message.Navigate) = navigate(cmd.query, cmd.twoWheeler)
+
+    /** Fallback "Open in Google Maps": hands the trip to the Maps app (full screen). */
+    fun navigate(query: String, twoWheeler: Boolean) {
         val q = Uri.encode(query)
         val mode = if (twoWheeler) "l" else "d"
         val maps = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$q&mode=$mode"))

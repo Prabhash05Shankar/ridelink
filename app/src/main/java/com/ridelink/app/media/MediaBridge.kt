@@ -64,6 +64,7 @@ class MediaBridge(context: Context, private val scope: CoroutineScope) : MediaPo
         listening = false
         current?.unregisterCallback(callback)
         current = null
+        NowPlayingArt.set(null)
     }
 
     /** @return false if notification access is not granted yet. */
@@ -104,9 +105,15 @@ class MediaBridge(context: Context, private val scope: CoroutineScope) : MediaPo
         val c = current
         if (c == null) {
             RideHub.onLocalMediaState(null)
+            NowPlayingArt.set(null)
             return
         }
         val md = c.metadata
+        NowPlayingArt.set(
+            md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                ?: md?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON),
+        )
         RideHub.onLocalMediaState(
             Message.MediaState(
                 title = md?.getString(MediaMetadata.METADATA_KEY_TITLE),

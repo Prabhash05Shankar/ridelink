@@ -2,6 +2,25 @@
 
 Newest entries go at the top. Each entry has a date, the decision and the reason.
 
+## 2026-12-18: Embedded navigation on a free OSM stack (supersedes "Maps intent" for the main flow)
+- **Why:** The user wants an Android Auto-style screen: the map with turn-by-turn on 2/3 of the screen,
+  and the current song plus live notifications on 1/3. The Google Maps app can't be embedded in
+  another app's layout, so RideLink now draws the map itself.
+- **Choice:** The user picked the free OSM stack over the Google Navigation SDK (paid, needs billing and an
+  API key) and Mapbox (needs a token, paid beyond the free tier).
+  - Map: **MapLibre Android 13.8.0** with the **OpenFreeMap** `dark` style (no key).
+  - Routing: **Valhalla** `motorcycle` costing on the public FOSSGIS server (`valhalla1.openstreetmap.de`).
+  - Search: **Photon** (`photon.komoot.io`). Quick chips use OSM tag filters such as `amenity:fuel`.
+  - Turn-by-turn, off-route detection, rerouting and TTS voice (routed to the headset) are our own code.
+    See `nav/Guidance.kt`.
+- **Fallback:** "Open in Google Maps" (the old intent) stays available.
+- **Trade-offs:**
+  - The public servers are fair-use. A large public release needs self-hosting or paid tiers.
+  - Address search in India is weaker than Google's.
+  - The mounted phone needs internet (for example the pocket phone's hotspot) for map tiles and routing.
+- **Protocol v2:** `Navigate` gained `label` and `category`, and the new `NavStatus` message mirrors guidance
+  to the remote phone. Older peers ignore unknown fields and types.
+
 ## 2026-12-18: Initial architecture
 - **Don't use the Android Auto protocol or name.** The head-unit protocol is proprietary and the name
   is Google's trademark. We built our own system that works in a similar way.

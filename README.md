@@ -1,7 +1,8 @@
 # RideLink
 
 A do-it-yourself riding dashboard for bikes: navigation, music, calls and messages, built for gloves
-and sunlight. Use one phone, or two phones with one mounted and one in your pocket or with the pillion.
+and sunlight. The screen works like Android Auto: a live map with turn-by-turn on 2/3, and the current song
+with live notifications on 1/3. Maps, routing and search are free OpenStreetMap services with no API keys. Use one phone, or two phones with one mounted and one in your pocket or with the pillion.
 
 ## Quick start
 1. Build: `./gradlew :app:assembleDebug`, then install `app/build/outputs/apk/debug/app-debug.apk` on both phones.

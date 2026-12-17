@@ -14,7 +14,7 @@ import org.json.JSONObject
  *
  * Bump [PROTOCOL_VERSION] on any breaking change; Hello carries it so mismatches are visible.
  */
-const val PROTOCOL_VERSION = 1
+const val PROTOCOL_VERSION = 2
 
 enum class MediaAction { PLAY, PAUSE, TOGGLE, NEXT, PREVIOUS }
 enum class CallAction { ANSWER, REJECT, END }
@@ -25,8 +25,17 @@ sealed interface Message {
     data class Hello(val role: Role, val deviceName: String, val version: Int = PROTOCOL_VERSION) : Message
 
     // ---- commands ----
-    /** Start turn-by-turn. [query] is an address/place name or "lat,lng". [twoWheeler] uses Maps mode=l. */
-    data class Navigate(val query: String, val twoWheeler: Boolean = true) : Message
+    /**
+     * Start turn-by-turn. [query] is free text or "lat,lng". [label] is the display name when the UI
+     * already picked a place. [category] is an OSM tag filter (see PlaceCategory): "nearest of this
+     * kind around me", with [query] then only a human label like "Fuel".
+     */
+    data class Navigate(
+        val query: String,
+        val twoWheeler: Boolean = true,
+        val label: String? = null,
+        val category: String? = null,
+    ) : Message
     data object StopNavigation : Message
     data class Media(val action: MediaAction) : Message
     data class Call(val action: CallAction) : Message
@@ -43,6 +52,17 @@ sealed interface Message {
     data class RideNotification(val app: String, val title: String, val text: String, val postedAt: Long) : Message
     data class Telemetry(val speedKmh: Float?, val batteryPct: Int?, val charging: Boolean) : Message
 
+    /** Compact guidance summary from the navigating phone, so the remote can show turn-by-turn too. */
+    data class NavStatus(
+        val state: String, // idle | routing | active | arrived | error
+        val destination: String?,
+        val instruction: String?,
+        val maneuver: String?, // ManeuverKind name
+        val distanceToNextM: Double?,
+        val remainingM: Double?,
+        val remainingS: Double?,
+    ) : Message
+
     data object Ping : Message
 }
 
@@ -57,7 +77,10 @@ object ProtocolCodec {
     fun toJson(m: Message): JSONObject = JSONObject().apply {
         when (m) {
             is Message.Hello -> { put("t", "hello"); put("role", m.role.name); put("name", m.deviceName); put("v", m.version) }
-            is Message.Navigate -> { put("t", "nav"); put("q", m.query); put("tw", m.twoWheeler) }
+            is Message.Navigate -> {
+                put("t", "nav"); put("q", m.query); put("tw", m.twoWheeler)
+                putOpt("l", m.label); putOpt("cat", m.category)
+            }
             Message.StopNavigation -> put("t", "nav_stop")
             is Message.Media -> { put("t", "media"); put("a", m.action.name) }
             is Message.Call -> { put("t", "call"); put("a", m.action.name) }
@@ -74,13 +97,21 @@ object ProtocolCodec {
                 put("t", "telemetry"); m.speedKmh?.let { put("spd", it.toDouble()) }
                 m.batteryPct?.let { put("bat", it) }; put("chg", m.charging)
             }
+            is Message.NavStatus -> {
+                put("t", "nav_status"); put("s", m.state); putOpt("dest", m.destination)
+                putOpt("i", m.instruction); putOpt("k", m.maneuver)
+                m.distanceToNextM?.let { put("dn", it) }; m.remainingM?.let { put("rm", it) }
+                m.remainingS?.let { put("rs", it) }
+            }
             Message.Ping -> put("t", "ping")
         }
     }
 
     fun fromJson(o: JSONObject): Message? = when (o.getString("t")) {
         "hello" -> Message.Hello(Role.valueOf(o.getString("role")), o.getString("name"), o.optInt("v", 0))
-        "nav" -> Message.Navigate(o.getString("q"), o.optBoolean("tw", true))
+        "nav" -> Message.Navigate(
+            o.getString("q"), o.optBoolean("tw", true), o.optStringOrNull("l"), o.optStringOrNull("cat"),
+        )
         "nav_stop" -> Message.StopNavigation
         "media" -> Message.Media(MediaAction.valueOf(o.getString("a")))
         "call" -> Message.Call(CallAction.valueOf(o.getString("a")))
@@ -95,9 +126,16 @@ object ProtocolCodec {
             if (o.has("bat")) o.getInt("bat") else null,
             o.optBoolean("chg"),
         )
+        "nav_status" -> Message.NavStatus(
+            o.getString("s"), o.optStringOrNull("dest"), o.optStringOrNull("i"), o.optStringOrNull("k"),
+            o.optDoubleOrNull("dn"), o.optDoubleOrNull("rm"), o.optDoubleOrNull("rs"),
+        )
         "ping" -> Message.Ping
         else -> null
     }
+
+    private fun JSONObject.optDoubleOrNull(key: String): Double? =
+        if (has(key) && !isNull(key)) getDouble(key) else null
 
     private fun JSONObject.optStringOrNull(key: String): String? =
         if (has(key) && !isNull(key)) getString(key) else null

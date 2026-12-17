@@ -29,7 +29,7 @@ sealed interface LinkState {
 
 /** Ports implemented by platform code and registered by RideService. Kept tiny so routing is testable. */
 fun interface Transport { fun send(m: Message) }
-interface NavPort { fun navigate(query: String, twoWheeler: Boolean); fun stop() }
+interface NavPort { fun navigate(cmd: Message.Navigate); fun stop() }
 fun interface MediaPort { fun perform(action: MediaAction) }
 interface CallPort { fun perform(action: CallAction); fun dial(number: String) }
 
@@ -65,6 +65,21 @@ object RideHub {
     private val _destination = MutableStateFlow<String?>(null)
     val destination: StateFlow<String?> = _destination.asStateFlow()
 
+    /** Latest GPS fix on THIS phone (not sent over the link; too chatty). */
+    private val _location = MutableStateFlow<Fix?>(null)
+    val location: StateFlow<Fix?> = _location.asStateFlow()
+
+    /** Full in-app navigation state on the navigating phone (SOLO / DISPLAY). */
+    private val _nav = MutableStateFlow<NavState>(NavState.Idle)
+    val nav: StateFlow<NavState> = _nav.asStateFlow()
+
+    /** Guidance summary received from the peer (what the CONTROLLER shows). */
+    private val _peerNav = MutableStateFlow<Message.NavStatus?>(null)
+    val peerNav: StateFlow<Message.NavStatus?> = _peerNav.asStateFlow()
+
+    /** Search port (Photon). Set by RideService; usable from any role. */
+    @Volatile var placeSearch: PlaceSearch? = null
+
     @Volatile var transport: Transport? = null
     @Volatile var navPort: NavPort? = null
     @Volatile var mediaPort: MediaPort? = null
@@ -97,7 +112,7 @@ object RideHub {
 
     private fun execute(cmd: Message) {
         when (cmd) {
-            is Message.Navigate -> navPort?.navigate(cmd.query, cmd.twoWheeler)
+            is Message.Navigate -> navPort?.navigate(cmd)
             Message.StopNavigation -> navPort?.stop()
             is Message.Media -> mediaPort?.perform(cmd.action)
             is Message.Call -> callPort?.perform(cmd.action)
@@ -123,6 +138,7 @@ object RideHub {
             is Message.CallState -> _call.value = m
             is Message.RideNotification -> addNotification(m)
             is Message.Telemetry -> _peerTelemetry.value = m
+            is Message.NavStatus -> _peerNav.value = m
             Message.Ping -> Unit
         }
     }
@@ -149,6 +165,14 @@ object RideHub {
         sendIfConnected(t)
     }
 
+    fun onLocalFix(f: Fix) { _location.value = f }
+
+    /** Called by the navigator on every state/progress change; mirrors a summary to the peer. */
+    fun onLocalNavState(s: NavState) {
+        _nav.value = s
+        sendIfConnected(s.toStatus())
+    }
+
     fun dismissNotification(n: Message.RideNotification) {
         _notifications.update { list -> list - n }
     }
@@ -166,6 +190,7 @@ object RideHub {
             sendIfConnected(_call.value)
         }
         sendIfConnected(_localTelemetry.value)
+        if (_role.value != Role.CONTROLLER) sendIfConnected(_nav.value.toStatus())
     }
 
     /** For tests. */
@@ -174,6 +199,22 @@ object RideHub {
         _call.value = Message.CallState(CallStatus.IDLE, null); _notifications.value = emptyList()
         _localTelemetry.value = Message.Telemetry(null, null, false); _peerTelemetry.value = null
         _destination.value = null
+        _location.value = null; _nav.value = NavState.Idle; _peerNav.value = null; placeSearch = null
         transport = null; navPort = null; mediaPort = null; callPort = null
     }
+}
+
+/** Wire summary of a [NavState]. */
+fun NavState.toStatus(): Message.NavStatus = when (this) {
+    NavState.Idle -> Message.NavStatus("idle", null, null, null, null, null, null)
+    is NavState.Routing -> Message.NavStatus("routing", destination?.label ?: query, null, null, null, null, null)
+    is NavState.Active -> {
+        val next = route.maneuvers.getOrNull(progress.nextManeuverIndex)
+        Message.NavStatus(
+            "active", route.destination.label, next?.instruction, next?.kind?.name,
+            progress.distanceToNextM, progress.remainingM, progress.remainingS,
+        )
+    }
+    is NavState.Arrived -> Message.NavStatus("arrived", destination.label, null, ManeuverKind.ARRIVE.name, null, null, null)
+    is NavState.Error -> Message.NavStatus("error", null, message, null, null, null, null)
 }

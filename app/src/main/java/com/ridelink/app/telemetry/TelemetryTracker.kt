@@ -16,6 +16,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.ridelink.app.core.Fix
+import com.ridelink.app.core.GeoPoint
 import com.ridelink.app.core.Message
 import com.ridelink.app.core.RideHub
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +103,15 @@ class TelemetryTracker(context: Context, private val scope: CoroutineScope) {
 
     private fun onFix(location: Location) {
         speedKmh = if (location.hasSpeed()) location.speed * 3.6f else null
+        RideHub.onLocalFix(
+            Fix(
+                point = GeoPoint(location.latitude, location.longitude),
+                bearing = if (location.hasBearing()) location.bearing else null,
+                speedKmh = speedKmh,
+                accuracyM = if (location.hasAccuracy()) location.accuracy else null,
+                timeMs = location.time,
+            ),
+        )
         staleJob?.cancel()
         staleJob = scope.launch {
             delay(STALE_MS)
