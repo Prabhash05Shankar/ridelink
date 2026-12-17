@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">RideLink</string>
+    <string name="channel_ride">Active ride</string>
+    <string name="ride_active">Ride active · %1$s mode</string>
+    <string name="end_ride">End ride</string>
+</resources>
