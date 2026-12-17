@@ -35,4 +35,13 @@ class PhotonParseTest {
     }
 
     @Test fun categoryFilterSyntax() = assertEquals("osm.amenity.fuel", includeFilter("amenity:fuel"))
+
+    @Test fun dedupeMergesSameNamedPlacesCloseTogether() {
+        val station = com.ridelink.app.core.Place("Railway Station", "Bani Park", com.ridelink.app.core.GeoPoint(26.9196, 75.7878))
+        val sameSite = station.copy(point = com.ridelink.app.core.GeoPoint(26.9200, 75.7881)) // ~50 m away
+        val otherCity = station.copy(point = com.ridelink.app.core.GeoPoint(27.2000, 75.9000))
+        val gandhiNagar = com.ridelink.app.core.Place("Gandhi Nagar Railway Station", null, com.ridelink.app.core.GeoPoint(26.8800, 75.8000))
+        val out = dedupe(listOf(station, sameSite, otherCity, gandhiNagar))
+        org.junit.Assert.assertEquals(listOf(station, otherCity, gandhiNagar), out)
+    }
 }

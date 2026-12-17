@@ -1,5 +1,13 @@
 package com.ridelink.app.ui
 
+import androidx.compose.material.icons.filled.Map
+
+import androidx.compose.foundation.clickable
+
+import androidx.compose.foundation.layout.widthIn
+
+import androidx.compose.ui.draw.shadow
+
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -148,6 +157,7 @@ private fun MapArea(onSearch: () -> Unit, modifier: Modifier) {
             )
         }
         Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (canSearch) SlimSearchBar(onSearch)
             GuidanceBanner(nav)
             Spacer(Modifier.weight(1f))
             Column(
@@ -164,19 +174,39 @@ private fun MapArea(onSearch: () -> Unit, modifier: Modifier) {
                         contentColor = Amber,
                     ) { Icon(Icons.Filled.MyLocation, "Re-centre", Modifier.size(36.dp)) }
                 }
-                if (canSearch) {
-                    ExtendedFloatingActionButton(
-                        onClick = onSearch,
-                        modifier = Modifier.heightIn(min = 80.dp),
-                        shape = RoundedCornerShape(40.dp),
-                        containerColor = Amber,
-                        contentColor = Color.Black,
-                        icon = { Icon(Icons.Filled.Search, null, Modifier.size(36.dp)) },
-                        text = { Text("Where to?", style = MaterialTheme.typography.titleLarge) },
-                    )
-                }
             }
             if (active != null) TripBar(active.progress.remainingS, active.progress.remainingM)
+        }
+    }
+}
+
+/** Google-Maps-style slim search pill across the top of the map; opens the search sheet. */
+@Composable
+private fun SlimSearchBar(onSearch: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(
+        Modifier.widthIn(max = 560.dp).fillMaxWidth().height(56.dp)
+            .shadow(6.dp, RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(28.dp)).background(Color(0xF2202124))
+            .clickable(onClick = onSearch)
+            .padding(start = 18.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Search, null, Modifier.size(26.dp), tint = Amber)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            "Search here", style = MaterialTheme.typography.titleMedium,
+            color = Color(0xFFBDC1C6), modifier = Modifier.weight(1f), maxLines = 1,
+        )
+        // Quick hand-off: open the Google Maps app itself.
+        IconButton(
+            onClick = {
+                context.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
+                    ?.let { runCatching { context.startActivity(it) } }
+            },
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(Icons.Filled.Map, "Open Google Maps", Modifier.size(24.dp), tint = Color(0xFF8AB4F8))
         }
     }
 }

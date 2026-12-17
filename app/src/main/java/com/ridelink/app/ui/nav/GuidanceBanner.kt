@@ -1,5 +1,13 @@
 package com.ridelink.app.ui.nav
 
+import androidx.compose.material3.IconButtonDefaults
+
+import androidx.compose.material3.FilledTonalIconButton
+
+import androidx.compose.material.icons.filled.Map
+
+import android.content.Context
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,6 +73,20 @@ object NavCommands {
     /** Text Google Maps understands for [cmd] (a category becomes "fuel near me"). */
     fun mapsQuery(cmd: Message.Navigate): String =
         if (cmd.category != null) "${cmd.label ?: cmd.query} near me" else cmd.query
+
+    /**
+     * Hand the trip to the Google Maps app (two-wheeler mode). Uses the exact routed destination when
+     * navigating, else the last request. Stops RideLink's own guidance so two voices don't talk at once.
+     */
+    fun openInGoogleMaps(context: Context, query: String? = null) {
+        val dest = query
+            ?: (RideHub.nav.value as? NavState.Active)?.route?.destination?.point?.toString()
+            ?: (RideHub.nav.value as? NavState.Arrived)?.destination?.point?.toString()
+            ?: last?.let(::mapsQuery)
+            ?: return
+        if (RideHub.nav.value !is NavState.Idle) stop()
+        MapsNavigator(context).navigate(dest, twoWheeler = true)
+    }
 }
 
 /** Top-left guidance card for every non-idle [NavState] (Idle -> nothing). */
@@ -208,6 +230,7 @@ private fun BannerButton(text: String, icon: ImageVector, modifier: Modifier, on
 /** Bottom trip bar while navigating: arrival time, minutes + km left, red End. */
 @Composable
 fun TripBar(remainingS: Double?, remainingM: Double?, modifier: Modifier = Modifier, onEnd: () -> Unit = NavCommands::stop) {
+    val context = LocalContext.current
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xF0121212))
             .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -222,6 +245,8 @@ fun TripBar(remainingS: Double?, remainingM: Double?, modifier: Modifier = Modif
                 style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1,
             )
         }
+        GoogleMapsButton(onClick = { NavCommands.openInGoogleMaps(context) })
+        Spacer(Modifier.width(8.dp))
         Button(
             onClick = onEnd,
             modifier = Modifier.heightIn(min = 72.dp),
@@ -230,6 +255,21 @@ fun TripBar(remainingS: Double?, remainingM: Double?, modifier: Modifier = Modif
             Icon(Icons.Filled.Close, null, Modifier.size(32.dp))
             Spacer(Modifier.width(6.dp))
             Text("End", style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+/** Round glove-size button that opens the current trip in the Google Maps app. */
+@Composable
+fun GoogleMapsButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 72.dp) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.size(size),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color(0xFF2A2A2A), contentColor = Color.White),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Filled.Map, "Open in Google Maps", Modifier.size(size * 0.42f), tint = Color(0xFF8AB4F8))
+            Text("Maps", style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1)
         }
     }
 }

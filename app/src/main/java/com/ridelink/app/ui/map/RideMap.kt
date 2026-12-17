@@ -92,8 +92,8 @@ fun RideMap(
             m.uiSettings.apply {
                 isLogoEnabled = false // MapLibre logo is optional; OSM attribution below is kept.
                 isAttributionEnabled = true
-                attributionGravity = Gravity.TOP or Gravity.END
-                setAttributionMargins(0, (6 * density).toInt(), (6 * density).toInt(), 0)
+                attributionGravity = Gravity.BOTTOM or Gravity.START // top-right is under the search bar
+                setAttributionMargins((6 * density).toInt(), 0, 0, (6 * density).toInt())
                 isCompassEnabled = false
             }
             m.addOnCameraMoveStartedListener { reason ->

@@ -39,10 +39,10 @@ RideService (foreground) creates the bridges for the chosen role and registers t
 | `nav/Guidance.kt` | Pure guidance math: snaps the fix to the route, distance to the next turn, remaining distance and time, off-route check. Also holds `VoicePolicy`. |
 | `nav/VoiceGuide.kt` | TTS with navigation-guidance audio attributes and ducking focus, so prompts go to the headset over the music. |
 | `nav/osm/*` | `PhotonSearch` (text search, plus category search via `include=osm.amenity.fuel`), `ValhallaRouter` (motorcycle costing), `Polyline` (precision 6), `Http` (identifying User-Agent). |
-| `nav/MapsNavigator.kt` | Fallback "Open in Google Maps" (two-wheeler intent). |
+| `nav/MapsNavigator.kt` | "Open in Google Maps" (two-wheeler intent). Reachable from the trip bar (Maps), each search result, "Search … in Google Maps", the slim bar's map icon and the error card. `NavCommands.openInGoogleMaps` hands over the exact routed destination and stops RideLink's own guidance, so two voices don't overlap. |
 | `ui/DriveScreen.kt` | Android Auto-style screen for SOLO and DISPLAY. The map takes 2/3 (landscape: right; portrait: top). The panel takes 1/3 with speed, battery, now playing (album art) and live notifications. The map follows the rider and snaps back 10 s after a pan. |
 | `ui/map/RideMap.kt` | MapLibre MapView in Compose with the OpenFreeMap dark style. Draws the route (inserted above the roads, below the labels), the rider dot with heading, and the destination. Follow camera. |
-| `ui/nav/*` | Turn card, trip bar (ETA, minutes and km left, End), routing/error/arrived cards, search sheet (chips and results). |
+| `ui/nav/*` | Turn card, trip bar (ETA, minutes and km left, Maps, End), routing/error/arrived cards, and a Google Maps-style search sheet (slim pill, compact chips, results with distance and a Maps button). Same-named results within 200 m are merged (`dedupe`). |
 | `media/MediaBridge.kt` | Controls whatever music app is active. Falls back to media key events. |
 | `call/CallBridge.kt` | Call state, answer, reject, end, dial. |
 | `notify/RideNotificationListener.kt` | Forwards messenger notifications. Its notification access is also what unlocks MediaSession control. |

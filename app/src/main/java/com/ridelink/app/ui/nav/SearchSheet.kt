@@ -1,5 +1,17 @@
 package com.ridelink.app.ui.nav
 
+import androidx.compose.ui.platform.LocalContext
+
+import androidx.compose.material.icons.filled.Map
+
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
+import androidx.compose.ui.graphics.Color
+
+import androidx.compose.ui.graphics.SolidColor
+
+import androidx.compose.foundation.text.BasicTextField
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -94,6 +107,7 @@ private enum class Saved { HOME, WORK }
 @Composable
 fun SearchSheet(prefs: Prefs, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     val fix by RideHub.location.collectAsStateWithLifecycle()
@@ -137,6 +151,12 @@ fun SearchSheet(prefs: Prefs, onDismiss: () -> Unit) {
         navigate(Message.Navigate(query = point?.toString() ?: saved, label = label))
     }
 
+    fun openInGoogle(dest: String) {
+        keyboard?.hide()
+        NavCommands.openInGoogleMaps(context, dest)
+        onDismiss()
+    }
+
     fun goCategory(label: String, category: String) =
         navigate(Message.Navigate(query = label, label = label, category = category))
 
@@ -146,29 +166,39 @@ fun SearchSheet(prefs: Prefs, onDismiss: () -> Unit) {
     ) {
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss, modifier = Modifier.size(72.dp)) {
-                    Icon(Icons.Filled.Close, "Close", Modifier.size(40.dp))
+            // Google-Maps-style slim pill: back arrow, text, clear. Searching is live (debounced) or via the IME key.
+            Row(
+                Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xFF202124)).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(26.dp))
                 }
-                OutlinedTextField(
+                BasicTextField(
                     value = query,
                     onValueChange = { query = it; search(it, debounce = true) },
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     singleLine = true,
-                    placeholder = { Text("Where to?") },
-                    textStyle = MaterialTheme.typography.titleLarge,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(color = Color.White),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); search(query, debounce = false) }),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) Text("Search here", style = MaterialTheme.typography.titleMedium, color = Color(0xFF9AA0A6))
+                            inner()
+                        }
+                    },
                 )
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { keyboard?.hide(); search(query, debounce = false) },
-                    enabled = query.isNotBlank(),
-                    modifier = Modifier.heightIn(min = 72.dp).widthIn(min = 88.dp),
-                ) { Text("Go", style = MaterialTheme.typography.titleLarge) }
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = ""; search("", debounce = false) }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Close, "Clear", Modifier.size(24.dp))
+                    }
+                }
             }
 
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,16 +219,16 @@ fun SearchSheet(prefs: Prefs, onDismiss: () -> Unit) {
                             Text("Try again", style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    is SearchUi.Results -> if (s.places.isEmpty()) {
-                        Hint("No results for \"${query.trim()}\"")
-                    } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            itemsIndexed(s.places) { _, p ->
-                                ResultRow(p, fix?.point?.let { formatDistance(distanceM(it, p.point)) }) {
-                                    navigate(Message.Navigate(query = p.point.toString(), label = p.label))
-                                }
-                            }
+                    is SearchUi.Results -> LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (s.places.isEmpty()) item { Hint("No results for \"${query.trim()}\"") }
+                        itemsIndexed(s.places) { _, p ->
+                            ResultRow(
+                                p, fix?.point?.let { formatDistance(distanceM(it, p.point)) },
+                                onClick = { navigate(Message.Navigate(query = p.point.toString(), label = p.label)) },
+                                onGoogleMaps = { openInGoogle(p.point.toString()) },
+                            )
                         }
+                        item { GoogleMapsSearchRow(query.trim()) { openInGoogle(query.trim()) } }
                     }
                 }
             }
@@ -227,11 +257,11 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun ResultRow(p: Place, distance: String?, onClick: () -> Unit) {
+private fun ResultRow(p: Place, distance: String?, onClick: () -> Unit, onGoogleMaps: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
@@ -249,6 +279,24 @@ private fun ResultRow(p: Place, distance: String?, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text(distance, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         }
+        GoogleMapsButton(onClick = onGoogleMaps, modifier = Modifier.padding(start = 6.dp), size = 56.dp)
+    }
+}
+
+@Composable
+private fun GoogleMapsSearchRow(query: String, onClick: () -> Unit) {
+    if (query.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Map, null, tint = Color(0xFF8AB4F8), modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            "Search \"$query\" in Google Maps", style = MaterialTheme.typography.titleMedium,
+            color = Color(0xFF8AB4F8), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -256,13 +304,13 @@ private fun ResultRow(p: Place, distance: String?, onClick: () -> Unit) {
 @Composable
 private fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     Row(
-        Modifier.heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.titleMedium)
     }

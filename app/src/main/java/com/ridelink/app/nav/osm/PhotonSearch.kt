@@ -57,5 +57,19 @@ internal fun parsePhoton(json: String, near: GeoPoint?, sortByDistance: Boolean)
             .ifEmpty { null }
         Place(label, detail, point)
     }
-    return if (sortByDistance && near != null) places.sortedBy { Geo.distanceM(near, it.point) } else places
+    val ordered = if (sortByDistance && near != null) places.sortedBy { Geo.distanceM(near, it.point) } else places
+    return dedupe(ordered)
+}
+
+/**
+ * OSM often maps one place several times (a node, the building outline, the site area), so Photon
+ * returns near-identical rows. Keep the first of any same-named results within [radiusM] of each other.
+ */
+internal fun dedupe(places: List<Place>, radiusM: Double = 200.0): List<Place> {
+    val kept = mutableListOf<Place>()
+    for (p in places) {
+        val dup = kept.any { it.label.equals(p.label, ignoreCase = true) && Geo.distanceM(it.point, p.point) < radiusM }
+        if (!dup) kept += p
+    }
+    return kept
 }
